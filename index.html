@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#534AB7" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>מנהל בקשות</title>
+  <link rel="manifest" href="manifest.json" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --purple: #534AB7;
+      --purple-dark: #3C3489;
+      --purple-light: #EEEDFE;
+      --purple-mid: #AFA9EC;
+      --bg: #F5F5F7;
+      --card: #FFFFFF;
+      --text: #1C1C1E;
+      --text-secondary: #6B6B70;
+      --text-tertiary: #AEAEB2;
+      --border: rgba(0,0,0,0.1);
+      --border-mid: rgba(0,0,0,0.18);
+      --radius: 12px;
+      --radius-sm: 8px;
+    }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .app { max-width: 430px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Header */
+    .header { background: var(--card); border-bottom: 0.5px solid var(--border); padding: 16px; display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 20; }
+    .header-icon { width: 36px; height: 36px; background: var(--purple-light); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+    .header-title { font-size: 17px; font-weight: 600; }
+    .header-sub { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+
+    /* Nav */
+    .nav { display: flex; background: var(--card); border-top: 0.5px solid var(--border); position: sticky; bottom: 0; z-index: 20; padding-bottom: env(safe-area-inset-bottom); }
+    .nav-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px; background: none; border: none; cursor: pointer; color: var(--text-tertiary); font-size: 10px; transition: color 0.15s; -webkit-tap-highlight-color: transparent; }
+    .nav-btn.active { color: var(--purple); }
+    .nav-btn svg { width: 24px; height: 24px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    /* Content */
+    .content { flex: 1; padding: 16px; padding-bottom: 24px; overflow-y: auto; }
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* Cards */
+    .card { background: var(--card); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 16px; margin-bottom: 14px; }
+    .section-title { font-size: 11px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+
+    /* Input */
+    .input-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 8px; display: block; }
+    textarea { width: 100%; min-height: 100px; resize: none; font-family: inherit; font-size: 15px; padding: 12px; border-radius: var(--radius-sm); border: 0.5px solid var(--border-mid); background: var(--bg); color: var(--text); outline: none; line-height: 1.5; }
+    textarea:focus { border-color: var(--purple); }
+    textarea::placeholder { color: var(--text-tertiary); }
+    .btn-row { display: flex; gap: 8px; margin-top: 12px; }
+    .btn { padding: 11px 16px; border-radius: var(--radius-sm); border: 0.5px solid var(--border-mid); background: none; cursor: pointer; font-size: 14px; color: var(--text); display: flex; align-items: center; gap: 6px; transition: all 0.1s; -webkit-tap-highlight-color: transparent; font-family: inherit; }
+    .btn:active { transform: scale(0.97); }
+    .btn.primary { background: var(--purple); color: white; border-color: var(--purple); font-weight: 600; flex: 1; justify-content: center; }
+    .btn.primary:active { background: var(--purple-dark); }
+    .btn.mic { background: var(--bg); min-width: 46px; justify-content: center; }
+    .btn.mic.recording { background: #FCEBEB; border-color: #E24B4A; }
+
+    /* AI Result */
+    .ai-result { background: var(--purple-light); border-radius: var(--radius-sm); padding: 14px; margin-top: 14px; border: 0.5px solid var(--purple-mid); display: none; }
+    .ai-result.show { display: block; }
+    .ai-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+    .ai-chip { display: inline-flex; align-items: center; gap: 5px; background: white; border-radius: 100px; padding: 4px 12px; font-size: 13px; color: var(--purple-dark); border: 0.5px solid var(--purple-mid); font-weight: 500; }
+    .ai-desc { font-size: 14px; color: var(--purple-dark); line-height: 1.5; }
+    .ai-actions { display: flex; gap: 8px; margin-top: 12px; }
+
+    /* Loading */
+    .loading-ai { display: none; align-items: center; gap: 10px; padding: 12px 0 4px; color: var(--text-secondary); font-size: 13px; }
+    .dot-pulse { display: flex; gap: 4px; }
+    .dot-pulse span { width: 6px; height: 6px; border-radius: 50%; background: var(--purple); animation: pulse 1.2s infinite; }
+    .dot-pulse span:nth-child(2) { animation-delay: 0.2s; }
+    .dot-pulse span:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes pulse { 0%,80%,100%{opacity:0.2} 40%{opacity:1} }
+
+    /* Request card */
+    .req-card { background: var(--card); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 14px; margin-bottom: 10px; display: flex; gap: 12px; align-items: flex-start; }
+    .avatar { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 600; flex-shrink: 0; }
+    .req-body { flex: 1; min-width: 0; }
+    .req-name { font-size: 14px; font-weight: 600; }
+    .req-text { font-size: 13px; color: var(--text-secondary); margin-top: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .req-meta { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .req-date { font-size: 12px; color: var(--text-tertiary); display: flex; align-items: center; gap: 3px; }
+    .status-badge { font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 100px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    .s-pending { background: #FAEEDA; color: #633806; }
+    .s-progress { background: #E6F1FB; color: #0C447C; }
+    .s-done { background: #EAF3DE; color: #27500A; }
+
+    /* Filter */
+    .filter-row { display: flex; gap: 6px; margin-bottom: 14px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .filter-row::-webkit-scrollbar { display: none; }
+    .filter-chip { padding: 6px 14px; border-radius: 100px; border: 0.5px solid var(--border-mid); background: var(--card); font-size: 13px; cursor: pointer; white-space: nowrap; color: var(--text-secondary); font-family: inherit; -webkit-tap-highlight-color: transparent; }
+    .filter-chip.active { background: var(--purple); color: white; border-color: var(--purple); font-weight: 500; }
+
+    /* Calendar */
+    .cal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .cal-month { font-size: 16px; font-weight: 600; }
+    .cal-nav-btn { background: var(--bg); border: 0.5px solid var(--border-mid); border-radius: var(--radius-sm); padding: 6px 10px; cursor: pointer; font-size: 16px; color: var(--text-secondary); font-family: inherit; -webkit-tap-highlight-color: transparent; }
+    .cal-grid-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; }
+    .cal-day-label { text-align: center; font-size: 11px; color: var(--text-tertiary); padding: 4px 0; font-weight: 500; }
+    .cal-cell { aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: var(--radius-sm); font-size: 13px; position: relative; cursor: default; }
+    .cal-cell.has-req { background: var(--purple-light); color: var(--purple-dark); font-weight: 600; cursor: pointer; }
+    .cal-cell.today { border: 2px solid var(--purple); font-weight: 700; }
+    .cal-cell.other-month { color: var(--text-tertiary); }
+    .req-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--purple); position: absolute; bottom: 3px; }
+    .cal-events-list { margin-top: 16px; border-top: 0.5px solid var(--border); padding-top: 12px; }
+    .cal-event-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 0.5px solid var(--border); }
+    .cal-event-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Profiles */
+    .profile-item { background: var(--card); border-radius: var(--radius); border: 0.5px solid var(--border); padding: 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; margin-bottom: 10px; -webkit-tap-highlight-color: transparent; }
+    .profile-item:active { background: var(--bg); }
+    .profile-info { flex: 1; }
+    .profile-name { font-size: 15px; font-weight: 600; }
+    .profile-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+    .back-btn { display: flex; align-items: center; gap: 6px; background: none; border: none; cursor: pointer; color: var(--purple); font-size: 14px; padding: 0 0 16px; font-family: inherit; font-weight: 500; -webkit-tap-highlight-color: transparent; }
+    .stat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+    .stat-box { background: var(--bg); border-radius: var(--radius-sm); padding: 10px; text-align: center; }
+    .stat-num { font-size: 22px; font-weight: 700; color: var(--purple); }
+    .stat-label { font-size: 10px; color: var(--text-secondary); margin-top: 2px; }
+
+    /* Empty */
+    .empty-state { text-align: center; padding: 40px 20px; color: var(--text-secondary); font-size: 14px; }
+    .empty-icon { font-size: 44px; margin-bottom: 12px; }
+
+    /* Toast */
+    .toast { position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%) translateY(10px); background: #1C1C1E; color: white; padding: 10px 20px; border-radius: 100px; font-size: 13px; opacity: 0; transition: all 0.25s; pointer-events: none; z-index: 100; white-space: nowrap; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <div class="header-icon">📋</div>
+    <div>
+      <div class="header-title">מנהל בקשות</div>
+      <div class="header-sub" id="header-sub">טוען...</div>
+    </div>
+  </div>
+
+  <div class="content">
+    <!-- ADD -->
+    <div class="screen active" id="screen-add">
+      <div class="card">
+        <span class="input-label">זרוק בקשה — כתוב בחופשיות</span>
+        <textarea id="req-input" placeholder='למשל: "אורן ביקש חופש ב-20 ליוני" או "נויה צריכה אישור להכשרה"' dir="rtl"></textarea>
+        <div class="btn-row">
+          <button class="btn mic" onclick="startVoice()" id="mic-btn" title="הקלטה קולית">🎤</button>
+          <button class="btn primary" onclick="analyzeRequest()">✨ נתח עם AI</button>
+        </div>
+        <div class="loading-ai" id="ai-loading">
+          <div class="dot-pulse"><span></span><span></span><span></span></div>
+          מנתח את הבקשה...
+        </div>
+        <div class="ai-result" id="ai-result">
+          <div class="ai-chips" id="ai-chips"></div>
+          <div class="ai-desc" id="ai-desc"></div>
+          <div class="ai-actions">
+            <button class="btn" onclick="clearResult()" style="font-size:13px">ביטול</button>
+            <button class="btn primary" onclick="saveRequest()" style="font-size:13px">✓ שמור בקשה</button>
+          </div>
+        </div>
+      </div>
+      <div class="section-title">בקשות אחרונות</div>
+      <div id="recent-list"></div>
+    </div>
+
+    <!-- BOARD -->
+    <div class="screen" id="screen-board">
+      <div class="filter-row">
+        <button class="filter-chip active" onclick="filterBoard('all',this)">הכל</button>
+        <button class="filter-chip" onclick="filterBoard('pending',this)">ממתין</button>
+        <button class="filter-chip" onclick="filterBoard('progress',this)">בטיפול</button>
+        <button class="filter-chip" onclick="filterBoard('done',this)">טופל</button>
+      </div>
+      <div id="board-list"></div>
+    </div>
+
+    <!-- CALENDAR -->
+    <div class="screen" id="screen-cal">
+      <div class="card">
+        <div class="cal-header">
+          <button class="cal-nav-btn" onclick="changeMonth(-1)">›</button>
+          <div class="cal-month" id="cal-month-label"></div>
+          <button class="cal-nav-btn" onclick="changeMonth(1)">‹</button>
+        </div>
+        <div class="cal-grid-days" id="cal-days"></div>
+        <div class="cal-events-list" id="cal-events"></div>
+      </div>
+    </div>
+
+    <!-- PROFILES -->
+    <div class="screen" id="screen-profiles">
+      <div id="profile-list-view">
+        <div id="profile-list"></div>
+      </div>
+      <div id="profile-detail-view" style="display:none">
+        <button class="back-btn" onclick="closeProfile()">‹ חזרה לפרופילים</button>
+        <div id="profile-detail-content"></div>
+      </div>
+    </div>
+  </div>
+
+  <nav class="nav">
+    <button class="nav-btn active" onclick="showScreen('add',this)">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
+      הוסף
+    </button>
+    <button class="nav-btn" onclick="showScreen('board',this)">
+      <svg viewBox="0 0 24 24"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      לוח
+    </button>
+    <button class="nav-btn" onclick="showScreen('cal',this)">
+      <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+      יומן
+    </button>
+    <button class="nav-btn" onclick="showScreen('profiles',this)">
+      <svg viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      אנשים
+    </button>
+  </nav>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const EMPLOYEES = [
+  "אורן זיכל","נויה יודאיקין","נועה שרף","עדי פרנק","שיר רוזי",
+  "נעם אלפאסי","יהונתן צפארי","שוהם גן אור","יעל רובין","נועם ברמן",
+  "נועם אליאס","אליה חופי","אפרת ריבקין","תומר ווקנין","זוהר אלכסנדר",
+  "אורי איפרגן","עדן אמון","גלב קורבאטוב","אורי סופר","נימרוד רום עמי"
+];
+const NICKNAMES = { "אורן זיכל": "צ'יצו'" };
+const COLORS = ["#534AB7","#1D9E75","#D85A30","#D4537E","#378ADD","#639922","#BA7517","#A32D2D","#0F6E56","#993556","#534AB7","#1D9E75","#D85A30","#D4537E","#378ADD","#639922","#BA7517","#A32D2D","#0F6E56","#993556"];
+const BG_COLORS = ["#EEEDFE","#E1F5EE","#FAECE7","#FBEAF0","#E6F1FB","#EAF3DE","#FAEEDA","#FCEBEB","#E1F5EE","#FBEAF0","#EEEDFE","#E1F5EE","#FAECE7","#FBEAF0","#E6F1FB","#EAF3DE","#FAEEDA","#FCEBEB","#E1F5EE","#FBEAF0"];
+
+let requests = JSON.parse(localStorage.getItem('reqs_v3') || '[]');
+let calMonth = new Date().getMonth();
+let calYear = new Date().getFullYear();
+let pendingRequest = null;
+
+function empIdx(name) { return EMPLOYEES.indexOf(name); }
+function empColor(name) { const i = empIdx(name); return i >= 0 ? COLORS[i] : "#534AB7"; }
+function empBg(name) { const i = empIdx(name); return i >= 0 ? BG_COLORS[i] : "#EEEDFE"; }
+function initials(name) { const p = name.trim().split(' '); return p.length >= 2 ? p[0][0]+p[1][0] : p[0].slice(0,2); }
+function dispName(name) { return NICKNAMES[name] ? name+' ('+NICKNAMES[name]+')' : name; }
+function fmtDate(d) { if(!d) return ''; return new Date(d).toLocaleDateString('he-IL',{day:'numeric',month:'short'}); }
+
+function save() { localStorage.setItem('reqs_v3', JSON.stringify(requests)); updateCount(); }
+function updateCount() {
+  const open = requests.filter(r => r.status !== 'done').length;
+  document.getElementById('header-sub').textContent = open + ' בקשות פתוחות';
+}
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+async function analyzeRequest() {
+  const text = document.getElementById('req-input').value.trim();
+  if (!text) { toast('כתוב בקשה קודם'); return; }
+  document.getElementById('ai-loading').style.display = 'flex';
+  document.getElementById('ai-result').classList.remove('show');
+
+  const today = new Date().toLocaleDateString('he-IL');
+  const empList = EMPLOYEES.map(e => NICKNAMES[e] ? e+' ('+NICKNAMES[e]+')' : e).join(', ');
+  const prompt = `אתה מנתח בקשות עובדים. היום: ${today}.
+רשימת עובדים: ${empList}.
+אם מוזכר כינוי (למשל "צ'יצו'") — זה אורן זיכל.
+
+מהטקסט הבא, חלץ מידע ותחזיר JSON בלבד (ללא backticks, ללא טקסט נוסף):
+{"employee":"שם מלא מהרשימה או null","request":"תיאור קצר בעברית","date":"YYYY-MM-DD או null"}
+
+טקסט: "${text}"`;
+
+  try {
+    const res = await fetch('/api/analyze', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({prompt})
+    });
+    const data = await res.json();
+    const parsed = JSON.parse(data.text.replace(/```json|```/g,'').trim());
+    pendingRequest = {...parsed, rawText: text, status: 'pending', id: Date.now()};
+    showResult(parsed);
+  } catch(e) {
+    toast('שגיאה בניתוח, נסה שוב');
+    console.error(e);
+  }
+  document.getElementById('ai-loading').style.display = 'none';
+}
+
+function showResult(p) {
+  const chips = document.getElementById('ai-chips');
+  chips.innerHTML = '';
+  if (p.employee) chips.innerHTML += `<span class="ai-chip">👤 ${dispName(p.employee)}</span>`;
+  if (p.date) chips.innerHTML += `<span class="ai-chip">📅 ${fmtDate(p.date)}</span>`;
+  document.getElementById('ai-desc').textContent = p.request || '';
+  document.getElementById('ai-result').classList.add('show');
+}
+
+function clearResult() {
+  document.getElementById('ai-result').classList.remove('show');
+  document.getElementById('req-input').value = '';
+  pendingRequest = null;
+}
+
+function saveRequest() {
+  if (!pendingRequest) return;
+  requests.unshift(pendingRequest);
+  save(); clearResult(); renderRecent();
+  toast('הבקשה נשמרה ✓');
+}
+
+const statusMap = {pending:'s-pending', progress:'s-progress', done:'s-done'};
+const statusLabel = {pending:'ממתין', progress:'בטיפול', done:'טופל'};
+
+function reqCardHTML(r) {
+  const emp = r.employee || 'לא צוין';
+  return `<div class="req-card">
+    <div class="avatar" style="background:${empBg(emp)};color:${empColor(emp)}">${initials(emp)}</div>
+    <div class="req-body">
+      <div class="req-name">${dispName(emp)}</div>
+      <div class="req-text">${r.request || r.rawText}</div>
+      <div class="req-meta">
+        ${r.date ? `<span class="req-date">📅 ${fmtDate(r.date)}</span>` : ''}
+        <span class="status-badge ${statusMap[r.status]||'s-pending'}" onclick="cycleStatus('${r.id}')">${statusLabel[r.status]||'ממתין'} ▾</span>
+        <span onclick="deleteReq('${r.id}')" style="cursor:pointer;font-size:12px;color:var(--text-tertiary);margin-right:auto">🗑</span>
+      </div>
+    </div>
+  </div>`;
+}
+
+function cycleStatus(id) {
+  const r = requests.find(x => x.id == id);
+  if (!r) return;
+  const cycle = {pending:'progress', progress:'done', done:'pending'};
+  r.status = cycle[r.status] || 'pending';
+  save(); renderAll();
+}
+
+function deleteReq(id) {
+  requests = requests.filter(x => x.id != id);
+  save(); renderAll();
+  toast('הבקשה נמחקה');
+}
+
+function renderRecent() {
+  const list = document.getElementById('recent-list');
+  const r = requests.slice(0,5);
+  list.innerHTML = r.length ? r.map(reqCardHTML).join('') : '<div class="empty-state"><div class="empty-icon">📭</div>אין בקשות עדיין</div>';
+}
+
+function filterBoard(f, el) {
+  document.querySelectorAll('.filter-chip').forEach(c => c.classList.remove('active'));
+  el.classList.add('active');
+  renderBoard(f);
+}
+
+function renderBoard(filter='all') {
+  const list = document.getElementById('board-list');
+  let filtered = filter === 'all' ? [...requests] : requests.filter(r => r.status === filter);
+  if (!filtered.length) { list.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div>אין בקשות</div>'; return; }
+  filtered.sort((a,b) => { if(a.date&&b.date) return new Date(a.date)-new Date(b.date); if(a.date) return -1; if(b.date) return 1; return 0; });
+  list.innerHTML = filtered.map(reqCardHTML).join('');
+}
+
+function renderCalendar() {
+  const months = ['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+  document.getElementById('cal-month-label').textContent = months[calMonth]+' '+calYear;
+  const today = new Date();
+  const firstDay = new Date(calYear, calMonth, 1).getDay();
+  const daysInMonth = new Date(calYear, calMonth+1, 0).getDate();
+  const reqDates = {};
+  requests.forEach(r => {
+    if (r.date) {
+      const d = new Date(r.date);
+      if (d.getMonth()===calMonth && d.getFullYear()===calYear) {
+        const day = d.getDate();
+        if (!reqDates[day]) reqDates[day] = [];
+        reqDates[day].push(r);
+      }
+    }
+  });
+  const dayLabels = ['א','ב','ג','ד','ה','ו','ש'];
+  let html = dayLabels.map(d => `<div class="cal-day-label">${d}</div>`).join('');
+  for (let i=0; i<firstDay; i++) html += `<div class="cal-cell other-month"></div>`;
+  for (let d=1; d<=daysInMonth; d++) {
+    const isToday = today.getDate()===d && today.getMonth()===calMonth && today.getFullYear()===calYear;
+    const hasReq = reqDates[d]?.length > 0;
+    html += `<div class="cal-cell${hasReq?' has-req':''}${isToday?' today':''}" onclick="showCalDay(${d})">${d}${hasReq?'<div class="req-dot"></div>':''}</div>`;
+  }
+  document.getElementById('cal-days').innerHTML = html;
+  const monthReqs = requests.filter(r => { if(!r.date) return false; const d=new Date(r.date); return d.getMonth()===calMonth&&d.getFullYear()===calYear; }).sort((a,b)=>new Date(a.date)-new Date(b.date));
+  const ev = document.getElementById('cal-events');
+  ev.innerHTML = monthReqs.length
+    ? '<div style="font-size:12px;color:var(--text-secondary);margin-bottom:8px;font-weight:500">בקשות החודש</div>' + monthReqs.map(r=>`<div class="cal-event-row"><div class="cal-event-dot" style="background:${empColor(r.employee||'')}"></div><span style="font-size:12px;font-weight:600;min-width:55px">${fmtDate(r.date)}</span><span style="font-size:13px;color:var(--text-secondary);flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${dispName(r.employee||'?')} — ${r.request||r.rawText}</span></div>`).join('')
+    : '<div style="font-size:13px;color:var(--text-secondary);padding-top:8px">אין בקשות עם תאריך החודש</div>';
+}
+
+function showCalDay(day) {
+  const r = requests.filter(r => { if(!r.date) return false; const d=new Date(r.date); return d.getDate()===day&&d.getMonth()===calMonth&&d.getFullYear()===calYear; });
+  if (r.length) toast(r.map(x=>dispName(x.employee||'?')).join(', '));
+}
+
+function changeMonth(dir) {
+  calMonth += dir;
+  if (calMonth>11){calMonth=0;calYear++;} if (calMonth<0){calMonth=11;calYear--;}
+  renderCalendar();
+}
+
+function renderProfiles() {
+  document.getElementById('profile-list-view').style.display = '';
+  document.getElementById('profile-detail-view').style.display = 'none';
+  document.getElementById('profile-list').innerHTML = EMPLOYEES.map((emp,i) => {
+    const count = requests.filter(r=>r.employee===emp).length;
+    return `<div class="profile-item" onclick="showProfile('${emp}')">
+      <div class="avatar" style="background:${BG_COLORS[i]};color:${COLORS[i]}">${initials(emp)}</div>
+      <div class="profile-info">
+        <div class="profile-name">${dispName(emp)}</div>
+        <div class="profile-sub">${count} בקשות</div>
+      </div>
+      <span style="color:var(--text-tertiary);font-size:18px">‹</span>
+    </div>`;
+  }).join('');
+}
+
+function showProfile(emp) {
+  document.getElementById('profile-list-view').style.display = 'none';
+  document.getElementById('profile-detail-view').style.display = '';
+  const empReqs = requests.filter(r=>r.employee===emp);
+  const i = empIdx(emp);
+  const pending = empReqs.filter(r=>r.status==='pending').length;
+  const progress = empReqs.filter(r=>r.status==='progress').length;
+  const done = empReqs.filter(r=>r.status==='done').length;
+  document.getElementById('profile-detail-content').innerHTML = `
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:18px">
+      <div class="avatar" style="width:52px;height:52px;font-size:17px;background:${BG_COLORS[i]};color:${COLORS[i]}">${initials(emp)}</div>
+      <div>
+        <div style="font-size:18px;font-weight:700">${dispName(emp)}</div>
+        <div style="font-size:13px;color:var(--text-secondary)">${empReqs.length} בקשות סה״כ</div>
+      </div>
+    </div>
+    <div class="stat-grid">
+      <div class="stat-box"><div class="stat-num">${pending}</div><div class="stat-label">ממתינות</div></div>
+      <div class="stat-box"><div class="stat-num">${progress}</div><div class="stat-label">בטיפול</div></div>
+      <div class="stat-box"><div class="stat-num">${done}</div><div class="stat-label">טופלו</div></div>
+    </div>
+    ${empReqs.length ? empReqs.map(reqCardHTML).join('') : '<div class="empty-state"><div class="empty-icon">📭</div>אין בקשות עדיין</div>'}
+  `;
+}
+
+function closeProfile() {
+  document.getElementById('profile-detail-view').style.display = 'none';
+  document.getElementById('profile-list-view').style.display = '';
+}
+
+function showScreen(name, btn) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById('screen-'+name).classList.add('active');
+  btn.classList.add('active');
+  if (name==='board') renderBoard();
+  if (name==='cal') renderCalendar();
+  if (name==='profiles') renderProfiles();
+  if (name==='add') renderRecent();
+}
+
+function startVoice() {
+  if (!('webkitSpeechRecognition' in window || 'SpeechRecognition' in window)) { toast('הדפדפן לא תומך בהקלטה'); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const rec = new SR();
+  rec.lang = 'he-IL'; rec.continuous = false; rec.interimResults = false;
+  const btn = document.getElementById('mic-btn');
+  btn.classList.add('recording');
+  rec.onresult = e => { document.getElementById('req-input').value = e.results[0][0].transcript; btn.classList.remove('recording'); };
+  rec.onerror = () => { btn.classList.remove('recording'); toast('שגיאה בהקלטה'); };
+  rec.onend = () => btn.classList.remove('recording');
+  rec.start();
+}
+
+function renderAll() {
+  renderRecent();
+  const active = document.querySelector('.screen.active');
+  if (active?.id==='screen-board') renderBoard();
+  if (active?.id==='screen-cal') renderCalendar();
+  if (active?.id==='screen-profiles') renderProfiles();
+}
+
+updateCount();
+renderRecent();
+</script>
+</body>
+</html>
